@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hvataj zvezde</title>
+<style>
+:root{--bg:#14213d;--fg:#fdf6e3;--star:#ffd166;--bomb:#ef476f;--me:#06d6a0;color-scheme:dark}
+@media (prefers-color-scheme:light){:root{--bg:#1d3557}}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:Georgia,"Times New Roman",serif;overflow:hidden;touch-action:none}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+#hud{position:fixed;left:0;right:0;top:env(safe-area-inset-top,0px);display:flex;justify-content:space-between;padding:12px 16px;font-size:18px;z-index:2;pointer-events:none}
+#love{position:fixed;top:54px;left:0;right:0;text-align:center;font-size:25px;font-weight:bold;color:var(--star);z-index:2;pointer-events:none;text-shadow:0 2px 5px #000}
+#letters{position:fixed;top:88px;left:0;right:0;text-align:center;font-size:17px;letter-spacing:3px;color:var(--fg);z-index:2;pointer-events:none;padding:0 10px}
+canvas{display:block;width:100%;height:100%}
+#msg{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px;z-index:3;background:rgba(20,33,61,.85)}
+#msg h1{margin:0;font-size:34px}
+#msg p{margin:0;max-width:30ch;line-height:1.4}
+button{font:inherit;font-size:20px;padding:12px 28px;border:0;border-radius:8px;background:var(--star);color:#14213d;cursor:pointer}
+button:focus-visible{outline:3px solid var(--fg);outline-offset:3px}
+</style>
+</head>
+<body>
+<div id="hud"><span id="sc">Poeni: 0</span><span id="lv">Životi: 3</span></div>
+<div id="love">Volim te Sandra</div>
+<div id="letters" aria-live="polite">Sakupljena slova: </div>
+<canvas id="c"></canvas>
+<div id="msg">
+  <h1>Hvataj zvezde</h1>
+  <p>Pomeraj korpu prstom ili strelicama. Hvataj zvezde, izbegavaj bombe.</p>
+  <button id="go">Igraj</button>
+</div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const sc=document.getElementById('sc'),lv=document.getElementById('lv');
+const msg=document.getElementById('msg'),go=document.getElementById('go');
+let W,H,p,items,score,lives,running,last,spawn,best=0,keys={};
+const secret='VOLIM TE SANDRA';
+let collected='';
+const lettersEl=document.getElementById('letters');
+function resize(){const r=window.devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;cv.width=W*r;cv.height=H*r;ctx.setTransform(r,0,0,r,0,0);}
+addEventListener('resize',resize);resize();
+function start(){p={x:W/2,w:Math.max(70,W*.18),h:18};items=[];score=0;lives=3;collected='';spawn=0;running=true;last=performance.now();msg.style.display='none';upd();updateLetters();requestAnimationFrame(loop);}
+function upd(){sc.textContent='Poeni: '+score;lv.textContent='Životi: '+lives;}
+function updateLetters(){lettersEl.textContent='Sakupljena slova: '+collected;}
+function end(){running=false;best=Math.max(best,score);msg.style.display='flex';msg.querySelector('h1').textContent=collected===secret?'Uspio si!':'Kraj igre';msg.querySelector('p').textContent=(collected===secret?'Složio si poruku: VOLIM TE SANDRA! ':'Sakupljena slova: '+collected+' ' )+'Poeni: '+score+'. Najbolji rezultat: '+best+'.';go.textContent='Igraj ponovo';}
+function loop(t){
+  if(!running)return;
+  const dt=Math.min(.05,(t-last)/1000);last=t;
+  if(keys.ArrowLeft)p.x-=450*dt;if(keys.ArrowRight)p.x+=450*dt;
+  p.x=Math.max(p.w/2,Math.min(W-p.w/2,p.x));
+  spawn-=dt;
+  if(spawn<=0){spawn=Math.max(.35,.9-score*.01);items.push({x:20+Math.random()*(W-40),y:-20,v:120+Math.random()*80+score*3,bomb:Math.random()<.25});}
+  const py=H-60;
+  for(const i of items){
+    i.y+=i.v*dt;
+    if(i.y>py-10&&i.y<py+p.h&&Math.abs(i.x-p.x)<p.w/2+8){
+      i.dead=true;
+      if(i.bomb){lives--;}else{score++;if(collected.length<secret.length){collected+=secret[collected.length];updateLetters();}}
+      upd();
+    }else if(i.y>H+20){i.dead=true;}
+  }
+  items=items.filter(i=>!i.dead);
+  if(lives<=0||collected.length===secret.length){draw();end();return;}
+  draw();requestAnimationFrame(loop);
+}
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  const s=getComputedStyle(document.documentElement);
+  const py=H-60;
+  ctx.fillStyle=s.getPropertyValue('--me');
+  ctx.fillRect(p.x-p.w/2,py,p.w,p.h);
+  for(const i of items){
+    ctx.fillStyle=s.getPropertyValue(i.bomb?'--bomb':'--star');
+    ctx.beginPath();
+    if(i.bomb){ctx.arc(i.x,i.y,12,0,7);}
+    else{for(let k=0;k<10;k++){const a=k*Math.PI/5-Math.PI/2,r=k%2?6:14;ctx.lineTo(i.x+Math.cos(a)*r,i.y+Math.sin(a)*r);}}
+    ctx.fill();
+  }
+}
+addEventListener('keydown',e=>{keys[e.key]=true;});
+addEventListener('keyup',e=>{keys[e.key]=false;});
+function move(e){if(!running)return;const x=(e.touches?e.touches[0].clientX:e.clientX);p.x=x;}
+cv.addEventListener('touchstart',move,{passive:true});
+cv.addEventListener('touchmove',move,{passive:true});
+cv.addEventListener('mousemove',move);
+go.addEventListener('click',start);
+</script>
+</body>
+</html>
