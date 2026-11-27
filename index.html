@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="sr">
-<head>
+<head
+  <link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#14213d">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Hvataj zvezde</title>
@@ -86,5 +88,8 @@ cv.addEventListener('touchmove',move,{passive:true});
 cv.addEventListener('mousemove',move);
 go.addEventListener('click',start);
 </script>
+  <script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+  </script>
 </body>
 </html>
